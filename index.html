@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Сравнение текстов · Инструменты Defbroom</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="vendor/vscode-textmate.js" defer></script>
+  <script src="vendor/vscode-oniguruma.js" defer></script>
+  <script src="vendor/onig-data.js" defer></script>
+  <script src="vendor/1c-grammars.js" defer></script>
+  <script src="syntax.js" defer></script>
+  <script src="diff.js" defer></script>
+  <script src="diff-view.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="sidebar-content" id="sidebar-content">
+      <div class="brand" title="Инструменты Defbroom">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span class="brand-label">Инструменты Defbroom</span>
+      </div>
+      <nav class="tool-nav" aria-label="Инструменты">
+        <a class="tool-link" href="#compare" aria-current="page" aria-label="Сравнение текстов" title="Сравнение текстов">
+          <span class="compare-mark" aria-hidden="true"></span>
+          <span class="sidebar-label">Сравнение текстов</span>
+        </a>
+      </nav>
+      <button type="button" class="tool-link licenses-link" id="open-licenses" aria-haspopup="dialog" aria-controls="licenses-dialog" aria-label="Лицензии" title="Лицензии">
+        <span class="license-mark" aria-hidden="true"></span>
+        <span class="sidebar-label">Лицензии</span>
+      </button>
+    </div>
+    <button type="button" class="sidebar-toggle" id="toggle-sidebar" aria-controls="sidebar-content" aria-expanded="true" aria-label="Свернуть боковую панель" title="Свернуть боковую панель">
+      <span aria-hidden="true"></span>
+    </button>
+  </aside>
+
+  <main class="workspace" id="compare">
+    <header class="workspace-header">
+      <h1>Сравнение текстов</h1>
+    </header>
+
+    <section class="card input-card" id="source-inputs" aria-label="Тексты для сравнения">
+      <div class="card-bar">
+        <h2>Исходные тексты</h2>
+        <div class="actions">
+          <label class="syntax-control" for="syntax-mode">
+            Тип текста
+            <select id="syntax-mode">
+              <option value="plain">Обычный текст</option>
+              <option value="bsl">Код 1С</option>
+              <option value="sdbl">Запрос 1С</option>
+            </select>
+          </label>
+          <button type="button" class="quiet-button" id="load-example">Пример</button>
+          <button type="button" class="quiet-button" id="swap-inputs"><span aria-hidden="true">⇄</span> Поменять местами</button>
+          <button type="button" class="quiet-button" id="clear-inputs">Очистить</button>
+        </div>
+      </div>
+      <div class="editors text-columns">
+        <div class="editor">
+          <label for="left-input"><span class="side-dot left-dot" aria-hidden="true"></span>Левый текст</label>
+          <div class="editor-field">
+            <div class="syntax-mirror" aria-hidden="true" hidden><pre></pre></div>
+            <textarea id="left-input" placeholder="Вставьте левый фрагмент…" rows="8" wrap="off" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+          </div>
+        </div>
+        <div class="editor">
+          <label for="right-input"><span class="side-dot right-dot" aria-hidden="true"></span>Правый текст</label>
+          <div class="editor-field">
+            <div class="syntax-mirror" aria-hidden="true" hidden><pre></pre></div>
+            <textarea id="right-input" placeholder="Вставьте правый фрагмент…" rows="8" wrap="off" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+          </div>
+        </div>
+        <div class="text-divider" role="separator" tabindex="0" aria-label="Ширина областей исходных текстов" aria-controls="left-input right-input" aria-orientation="vertical" aria-valuemin="25" aria-valuemax="75" aria-valuenow="50"><span aria-hidden="true"></span></div>
+      </div>
+      <div class="card-footer">
+        <p id="syntax-status" class="syntax-status" role="status" hidden></p>
+        <span class="keyboard-hint"><kbd>Ctrl</kbd> + <kbd>Enter</kbd></span>
+        <button type="button" class="primary-button" id="compare-button">Сравнить <span aria-hidden="true">↵</span></button>
+      </div>
+    </section>
+
+    <section class="card result-card" aria-labelledby="result-heading">
+      <header class="result-header">
+        <div class="card-bar result-bar">
+          <h2 id="result-heading">Результат</h2>
+          <div class="summary" role="status" id="summary"></div>
+          <button type="button" class="primary-button" id="toggle-sources" aria-controls="source-inputs" aria-expanded="true">Скрыть исходники</button>
+        </div>
+        <div class="result-controls">
+          <div class="change-navigation" role="group" aria-label="Переход между отличиями">
+            <button type="button" class="navigation-button" id="previous-change" aria-controls="diff-columns" aria-disabled="true">
+              <span class="navigation-arrow" aria-hidden="true"></span><span>Предыдущее отличие</span>
+            </button>
+            <button type="button" class="navigation-button" id="next-change" aria-controls="diff-columns" aria-disabled="true">
+              <span class="navigation-arrow down" aria-hidden="true"></span><span>Следующее отличие</span>
+            </button>
+            <span class="change-position" id="change-position" role="status" aria-atomic="true">0 из 0</span>
+          </div>
+          <div class="result-options">
+            <label class="text-size-control" for="text-size">
+              Размер текста
+              <select id="text-size">
+                <option value="11">11</option>
+                <option value="12">12</option>
+                <option value="13" selected>13</option>
+                <option value="14">14</option>
+                <option value="16">16</option>
+                <option value="18">18</option>
+                <option value="20">20</option>
+                <option value="22">22</option>
+                <option value="24">24</option>
+              </select>
+            </label>
+            <label class="filter"><input type="checkbox" id="wrap-lines">Перенос строк</label>
+            <label class="filter"><input type="checkbox" id="only-changes" disabled>Только изменения</label>
+          </div>
+        </div>
+      </header>
+      <p class="empty-state" id="comparison-pending" role="status" hidden>Исходники изменились. Нажмите «Сравнить», чтобы обновить результат.</p>
+      <p class="empty-state" id="empty-state">Нажмите «Сравнить», чтобы увидеть результат.</p>
+      <div class="result-scroll" id="result-scroll" role="region" aria-label="Строки сравнения" tabindex="0" hidden>
+        <div class="diff-layout">
+          <div class="diff-headings text-columns" id="diff-headings">
+            <h3 id="left-result-heading"><span class="side-dot left-dot" aria-hidden="true"></span>Левый текст</h3>
+            <h3 id="right-result-heading"><span class="side-dot right-dot" aria-hidden="true"></span>Правый текст</h3>
+          </div>
+          <div class="diff-columns text-columns" id="diff-columns">
+            <section class="diff-column" id="left-result" data-side="left" aria-labelledby="left-result-heading"></section>
+            <section class="diff-column" id="right-result" data-side="right" aria-labelledby="right-result-heading"></section>
+          </div>
+          <div class="text-divider" role="separator" tabindex="0" aria-label="Ширина колонок результата" aria-controls="left-result right-result" aria-orientation="vertical" aria-valuemin="25" aria-valuemax="75" aria-valuenow="50"><span aria-hidden="true"></span></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <dialog class="licenses-dialog" id="licenses-dialog" aria-labelledby="licenses-heading">
+    <header class="licenses-header">
+      <h2 id="licenses-heading">Лицензии</h2>
+      <form method="dialog">
+        <button type="submit" class="quiet-button" autofocus>Закрыть</button>
+      </form>
+    </header>
+    <div class="licenses-detail">
+      <h3>Правила подсветки 1С</h3>
+      <p>Грамматики встроенного языка 1С и языка запросов из проекта 1c-syntax.</p>
+      <p><a href="https://github.com/1c-syntax/vsc-language-1c-bsl/tree/30e6c7994a2ee745c92fa0238fa2e81c78d4781d/syntaxes" target="_blank" rel="noopener">Исходные файлы</a> · <a href="vendor/1c-syntax-LICENSE.md" target="_blank" rel="noopener">Локальная копия лицензии</a></p>
+      <div class="license-text" lang="en">
+        <h4>The MIT License (MIT)</h4>
+        <p>Copyright © 2015 xDrivenDevelopment</p>
+        <p>Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the “Software”), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:</p>
+        <p>The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.</p>
+        <p>THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</p>
+      </div>
+    </div>
+    <div class="licenses-detail">
+      <h3>vscode-textmate 9.2.0</h3>
+      <p>Библиотека для разбора текста по грамматикам TextMate. Лицензия MIT, © Microsoft Corporation.</p>
+      <p><a href="https://github.com/microsoft/vscode-textmate" target="_blank" rel="noopener">Исходный проект</a> · <a href="vendor/vscode-textmate-LICENSE.md" target="_blank" rel="noopener">Полный текст лицензии</a></p>
+    </div>
+    <div class="licenses-detail">
+      <h3>vscode-oniguruma 2.0.1</h3>
+      <p>Движок регулярных выражений для грамматик. Лицензия MIT, © Microsoft Corporation. Пакет также содержит код Oniguruma с отдельным уведомлением об авторских правах.</p>
+      <p><a href="https://github.com/microsoft/vscode-oniguruma" target="_blank" rel="noopener">Исходный проект</a> · <a href="vendor/vscode-oniguruma-LICENSE.txt" target="_blank" rel="noopener">Полный текст лицензии</a> · <a href="vendor/vscode-oniguruma-NOTICES.txt" target="_blank" rel="noopener">Лицензии сторонних компонентов</a></p>
+    </div>
+  </dialog>
+</body>
+</html>
