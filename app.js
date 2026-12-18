@@ -312,6 +312,10 @@ function setSourcesExpanded(expanded) {
 }
 
 function compareAndHideSources() {
+  if (!leftInput.value && !rightInput.value) {
+    compare();
+    return;
+  }
   const focusInSources = sourceInputs.contains(document.activeElement);
   setSourcesExpanded(false);
   compare();
@@ -394,6 +398,7 @@ fontSizeSelect.addEventListener('change', () => {
   editors.forEach(syncEditorScroll);
 });
 syntaxMode.addEventListener('change', changeSyntaxMode);
+changeSyntaxMode();
 document.querySelector('#open-licenses').addEventListener('click', () => licensesDialog.showModal());
 previousChange.addEventListener('click', () => selectChange(activeChange - 1, true));
 nextChange.addEventListener('click', () => selectChange(activeChange + 1, true));
